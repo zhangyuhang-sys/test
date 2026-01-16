@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.example.demo123456.mapper.UserContributionMapper">
+
+    <!-- 正确配置：组合唯一标识（platformType + repoFullName），确保每条记录唯一 -->
+    <resultMap id="RepoContributionVOMap" type="org.example.demo123456.Vo.RepoContributionVO">
+        <!-- 第一个唯一标识：平台类型（普通字段） -->
+        <id property="platformType" column="platform_type"/>
+        <!-- 第二个唯一标识：仓库全名（直接映射嵌套对象的普通字段，组合后唯一） -->
+        <id property="repoDTO.repoFullName" column="repo_full_name"/>
+
+        <!-- 普通字段映射 -->
+        <result property="repoType" column="repo_type"/>
+        <result property="latestCreateTime" column="create_time"/>
+
+        <!-- 嵌套映射：RepoDTO（内部配置自身唯一标识） -->
+        <association property="repoDTO" javaType="org.example.demo123456.Dto.RepoDTO">
+            <id property="repoFullName" column="repo_full_name"/> <!-- RepoDTO自身唯一标识 -->
+            <result property="repoOwner" column="repo_owner"/>
+            <result property="repoName" column="repo_name"/>
+        </association>
+
+        <!-- 嵌套映射：ContributionDTO -->
+        <association property="contributionDTO" javaType="org.example.demo123456.Dto.ContributionDTO">
+            <result property="prMergedCount" column="pr_merged_count"/>
+            <result property="codeCommitCount" column="code_commit_count"/>
+            <result property="codeAddLines" column="code_add_lines"/>
+            <result property="codeDeleteLines" column="code_delete_lines"/>
+            <result property="prReviewCount" column="pr_review_count"/>
+            <result property="reviewAdoptCount" column="review_adopt_count"/>
+            <result property="validIssueCount" column="valid_issue_count"/>
+            <result property="solvedIssueCount" column="solved_issue_count"/>
+            <result property="repoStarTotalCount" column="repo_star_total_count"/>
+            <result property="mediumStarRepoCount" column="medium_star_repo_count"/>
+            <result property="highStarRepoCount" column="high_star_repo_count"/>
+            <result property="mostUsedLanguageTypeCount" column="most_used_language_type_count"/>
+        </association>
+    </resultMap>
+
+    <!-- 原有SQL无需修改，保留即可 -->
+    <select id="selectLatestRepoListByUsernameAndPlatform" resultMap="RepoContributionVOMap">
+        SELECT
+        uc.repo_owner,
+        uc.repo_name,
+        concat(uc.repo_owner, '/', uc.repo_name) AS repo_full_name,
+        uc.platform_type,
+        uc.repo_type,
+        uc.pr_merged_count,
+        uc.code_commit_count,
+        uc.code_add_lines,
+        uc.code_delete_lines,
+        uc.pr_review_count,
+        uc.review_adopt_count,
+        uc.valid_issue_count,
+        uc.solved_issue_count,
+        uc.repo_star_total_count,
+        uc.medium_star_repo_count,
+        uc.high_star_repo_count,
+        uc.most_used_language_type_count,
+        uc.create_time
+        FROM
+        user_contribution uc
+        INNER JOIN (
+        SELECT
+        username,
+        repo_owner,
+        repo_name,
+        platform_type,
+        MAX(create_time) AS max_create_time
+        FROM
+        user_contribution
+        WHERE
+        username = #{username}
+        AND platform_type = #{platformType}
+        GROUP BY
+        username, repo_owner, repo_name, platform_type
+        ) tmp ON uc.username = tmp.username
+        AND uc.repo_owner = tmp.repo_owner
+        AND uc.repo_name = tmp.repo_name
+        AND uc.platform_type = tmp.platform_type
+        AND uc.create_time = tmp.max_create_time
+        WHERE
+        uc.username = #{username}
+        AND uc.platform_type = #{platformType}
+    </select>
+
+    <!-- 单个查询：按用户名+仓库名+平台查询最新详情（补充新增字段） -->
+    <select id="selectLatestRepoDataByUsernameAndRepoNameAndPlatform" resultMap="RepoContributionVOMap">
+        SELECT
+        uc.repo_owner,
+        uc.repo_name,
+        concat(uc.repo_owner, '/', uc.repo_name) AS repo_full_name,
+        uc.platform_type,
+        uc.repo_type,
+        uc.pr_merged_count,
+        uc.code_commit_count,
+        uc.code_add_lines,
+        uc.code_delete_lines,
+        uc.pr_review_count,
+        uc.review_adopt_count,
+        uc.valid_issue_count,
+        uc.solved_issue_count,
+        uc.repo_star_total_count,
+        uc.medium_star_repo_count,
+        uc.high_star_repo_count,
+        uc.most_used_language_type_count,
+        uc.create_time
+        FROM
+        user_contribution uc
+        WHERE
+        uc.username = #{username}
+        AND uc.repo_name = #{repoName}
+        AND uc.platform_type = #{platformType}
+        ORDER BY
+        uc.create_time DESC
+        LIMIT 1
+    </select>
+</mapper>
